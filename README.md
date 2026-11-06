@@ -224,7 +224,11 @@ Invalid params come back as an error that includes the expected schema.
 ```
 
 `comments` covers comments on actions, features, pages, goals and tickets — pass
-`target` to choose which.
+`target` to choose which. On a page, `add` with `quotedText` anchors the comment
+to that span of the body (the server mints the thread and highlights the span);
+copy the text as it reads on the page, and add `quotePrefix`/`quoteSuffix` when
+it appears more than once. A quote that doesn't resolve is refused, not posted
+unanchored. `reply`, `resolve` and `unresolve` work on features and pages.
 
 `positions` is a workspace's roles & responsibilities — the Positions on the
 settings page: list, create, update, set_holders, delete, and import_many
