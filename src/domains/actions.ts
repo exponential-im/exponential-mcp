@@ -153,12 +153,15 @@ export const actions: Domain = {
     update: op({
       effect: 'write',
       summary:
-        'Update an action. Only the fields you pass change. Complete it with status COMPLETED or kanbanStatus DONE. Assignees: `addAssignees` is additive (existing assignees stay), `removeAssignees` removes, `clearAssignees` removes everyone and runs first, so clearAssignees + addAssignees replaces the set.',
+        'Update an action. Only the fields you pass change. `status` is the action state; `kanbanStatus` is its column on a project board. Complete it with status COMPLETED: a card on a board moves to Done with it, and reopening (status ACTIVE) moves a Done card to To do. Moving a card to kanbanStatus DONE also completes it. An explicit kanbanStatus in the same call wins over that sync. Assignees: `addAssignees` is additive (existing assignees stay), `removeAssignees` removes, `clearAssignees` removes everyone and runs first, so clearAssignees + addAssignees replaces the set.',
       params: z.object({
         id: id('Action'),
         name: z.string().optional(),
         description: z.string().optional(),
-        projectId: id('Project').optional().describe('Project ID to move the action to'),
+        projectId: id('Project')
+          .nullable()
+          .optional()
+          .describe('Project ID to move the action to, or null to take it out of its project (it keeps its workspace)'),
         workspaceId: z.string().nullable().optional().describe('Workspace ID (null to clear)'),
         dueDate: clearableDate('Due date'),
         scheduledStart: clearableDate('Scheduled start (do-date)'),
