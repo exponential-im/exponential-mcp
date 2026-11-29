@@ -183,6 +183,7 @@ exponential-mcp serve
 | `get_agent_method` | The published Exponential method. Guidance, not authority |
 | `get_projects` | List projects (optionally by workspace) |
 | `get_project` | One project in full: linked objectives & key results, DRI, team, dates |
+| `create_project` | Create a project (personal, or in a workspace) |
 | `update_project` | Rename, change status/priority, set dates, re-link to OKRs |
 | `get_actions` | List actions/tasks (filter by project or status; no date filtering) |
 | `get_todays_actions` | **What's on your plate now** — overdue / today / inbox, across all workspaces |
