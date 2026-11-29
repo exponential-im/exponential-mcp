@@ -171,6 +171,36 @@ export const databases: Domain = {
       },
     }),
 
+    update_view: op({
+      effect: 'write',
+      summary:
+        'Change ONE view: name, or any settings by property ID. Fields you leave out keep their value (this is a patch); sort: null clears the sort. Other views are untouched.',
+      params: z.object({
+        id: databaseId,
+        viewId,
+        patch: z.object({
+          name: z.string().min(1).optional(),
+          sort: viewSettings.sort.unwrap().nullable().optional(),
+          filters: z.array(filterInput).optional().describe('Replaces the view\'s filters'),
+          hiddenPropertyIds: z.array(z.string()).optional(),
+          propertyOrder: z.array(z.string()).optional(),
+        }),
+      }),
+      run: (client, params) => client.databases.views.update(params),
+    }),
+    remove_view: op({
+      effect: 'delete',
+      summary: 'Remove a view. Blocks whose marker names it show the first view from then on (their markers are not rewritten). The last view cannot be removed.',
+      params: z.object({ id: databaseId, viewId }),
+      run: (client, { id, viewId: view }) => client.databases.views.remove(id, view),
+    }),
+    reorder_views: op({
+      effect: 'write',
+      summary: 'Set the view order; viewIds must name every view exactly once. The first view is what a marker without a view shows.',
+      params: z.object({ id: databaseId, viewIds: z.array(z.string()).min(1) }),
+      run: (client, { id, viewIds }) => client.databases.views.reorder(id, viewIds),
+    }),
+
     add_property: op({
       effect: 'write',
       summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}. title exists from creation; relation arrives with V3. Select options get stable ids.`,

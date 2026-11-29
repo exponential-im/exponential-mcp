@@ -16,6 +16,9 @@ function fakeClient() {
           marker: '<!-- database:db1 view:v2 -->',
           database,
         }),
+        update: rec('views.update', { view: { id: 'v2' }, database }),
+        remove: rec('views.remove', database),
+        reorder: rec('views.reorder', database),
       },
     },
     pages: {
@@ -71,4 +74,33 @@ test('databases describe lists add_view with its marker and viewId on list_rows'
   for (const needle of ['add_view', 'marker', 'viewId', 'copyFrom']) {
     assert.ok(text.includes(needle), `${needle} missing from describe`);
   }
+});
+
+test('databases update_view sends a patch for one view; sort null clears', async () => {
+  const client = fakeClient();
+  const res = await callTool(client, 'databases', {
+    operation: 'update_view',
+    params: { id: 'db1', viewId: 'v2', patch: { name: 'Basins', sort: null } },
+  });
+  assert.equal(res.isError, undefined, res.content?.[0]?.text);
+  assert.deepEqual(client.calls, [['views.update', { id: 'db1', viewId: 'v2', patch: { name: 'Basins', sort: null } }]]);
+});
+
+test('databases remove_view and reorder_views name the database and the views', async () => {
+  const client = fakeClient();
+  let res = await callTool(client, 'databases', { operation: 'remove_view', params: { id: 'db1', viewId: 'v2' } });
+  assert.equal(res.isError, undefined, res.content?.[0]?.text);
+  res = await callTool(client, 'databases', { operation: 'reorder_views', params: { id: 'db1', viewIds: ['v2', 'v1'] } });
+  assert.equal(res.isError, undefined, res.content?.[0]?.text);
+  assert.deepEqual(client.calls, [
+    ['views.remove', 'db1', 'v2'],
+    ['views.reorder', 'db1', ['v2', 'v1']],
+  ]);
+});
+
+test('databases reorder_views refuses an empty list', async () => {
+  const client = fakeClient();
+  const res = await callTool(client, 'databases', { operation: 'reorder_views', params: { id: 'db1', viewIds: [] } });
+  assert.equal(res.isError, true);
+  assert.deepEqual(client.calls, []);
 });
