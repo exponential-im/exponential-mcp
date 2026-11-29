@@ -127,14 +127,22 @@ export const pages: Domain = {
     upload_image: op({
       effect: 'write',
       summary:
-        'Store an image for a page and get back { url }. Then embed it in the body with update as ![alt text](url) on its own line. PNG, JPEG, GIF or WebP (recognised by the bytes, so the name or claimed type doesn\'t matter), up to 20 MB, kept in its original format. Send the file as base64 (a data: URL prefix is fine).',
+        'Store an image for a page and get back { url }. Then embed it in the body with update as ![alt text](url) on its own line. Send the file as base64 (a data: URL prefix is fine) OR a public http(s) url for the app to fetch — use url for anything over a few MB. PNG, JPEG, GIF or WebP (recognised by the bytes, so the name or claimed type doesn\'t matter), up to 20 MB, kept in its original format. To keep a web image as a link instead, just write ![alt](https://…) in the body: it renders.',
       params: z.object({
         id: id('Page'),
-        base64: z.string().min(1).describe('The image file, base64'),
+        base64: z.string().min(1).optional().describe('The image file, base64 (send this or url)'),
         mimeType: z.string().optional().describe('Informational; the bytes decide the type'),
+        url: z.string().url().optional().describe('A public http(s) link to fetch the image from (send this or base64; no private or loopback addresses)'),
       }),
-      run: (client, { id: pageId, base64, mimeType }) =>
-        client.pages.uploadImage(pageId, { base64, ...(mimeType ? { mimeType } : {}) }),
+      run: (client, { id: pageId, base64, mimeType, url }) => {
+        if ((base64 === undefined) === (url === undefined)) {
+          throw new Error('Send exactly one of base64 or url');
+        }
+        return client.pages.uploadImage(
+          pageId,
+          url !== undefined ? { url } : { base64: base64!, ...(mimeType ? { mimeType } : {}) },
+        );
+      },
     }),
     restore: op({
       effect: 'write',
