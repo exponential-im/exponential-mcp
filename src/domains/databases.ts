@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ExponentialClient } from 'exponential-sdk';
 import { type Domain, id, op } from './framework.js';
 
 const note = z
@@ -40,14 +41,45 @@ const filterInput = z.object({
     .describe('Checked like a written value: a select by option name or id; anyOf a list; gt/lt a number; before/after an ISO date'),
 });
 
+const viewSettings = {
+  sort: z.object({ propertyId: z.string(), direction: z.enum(['asc', 'desc']) }).optional(),
+  filters: z.array(filterInput).default([]),
+  hiddenPropertyIds: z.array(z.string()).default([]),
+  propertyOrder: z.array(z.string()).default([]).describe('Column order by property ID; unlisted properties follow in definition order'),
+};
+
 const viewInput = z
+  .object(viewSettings)
+  .describe('Whole view settings: { sort?, filters, hiddenPropertyIds, propertyOrder }. Every property it names must exist (by ID).');
+
+/** Settings for a new view: any subset, the rest empty (or copied with copyFrom). */
+const viewPatchInput = z
   .object({
-    sort: z.object({ propertyId: z.string(), direction: z.enum(['asc', 'desc']) }).optional(),
-    filters: z.array(filterInput).default([]),
-    hiddenPropertyIds: z.array(z.string()).default([]),
-    propertyOrder: z.array(z.string()).default([]).describe('Column order by property ID; unlisted properties follow in definition order'),
+    sort: viewSettings.sort,
+    filters: z.array(filterInput).optional(),
+    hiddenPropertyIds: z.array(z.string()).optional(),
+    propertyOrder: z.array(z.string()).optional(),
   })
-  .describe('A whole view: { sort?, filters, hiddenPropertyIds, propertyOrder }. Every property it names must exist (by ID).');
+  .describe('View settings by property ID: { sort?, filters?, hiddenPropertyIds?, propertyOrder? }.');
+
+const viewId = z.string().describe('A view ID from the database\'s views (get)');
+
+/** Append a marker line to the end of a page body. */
+async function appendMarker(
+  client: ExponentialClient,
+  pageId: string,
+  marker: string,
+  note: string,
+): Promise<void> {
+  const page = await client.pages.get(pageId);
+  const body = page.body?.trimEnd();
+  await client.pages.update({
+    id: pageId,
+    body: body ? `${body}\n\n${marker}` : marker,
+    baseVersion: page.docVersion,
+    note,
+  });
+}
 
 /**
  * Cell values: the one place agents get this wrong, so the description spells
@@ -69,6 +101,8 @@ export const databases: Domain = {
     'Databases: typed tables inside pages (ADR-0078). A database is a block in a page body, owned by that page; each row is a page of its own — read its prose and history with the `pages` tool (`get` on the row ID shows its property header). ' +
     'WRITES ARE TYPED: every value is checked against its property\'s type and a bad value is refused with the property named — read the database first (`get`) to learn the property names, types and select options. ' +
     'Reading the holding page with `pages.get` shows the table; use this tool to write, or to read rows as data. ' +
+    'NAMED VIEWS: a database has one or more views (own filters, sort, hidden columns, order); each block on the holding page shows one. ' +
+    'A block is a marker line in the page body: `<!-- database:<id> -->` shows the first view, `<!-- database:<id> view:<viewId> -->` a named one — so the same database can appear several times, filtered differently. ' +
     'Not a work tracker: never put tasks, tickets or projects in a database — those have their own tools.',
   operations: {
     create: op({
@@ -87,20 +121,13 @@ export const databases: Domain = {
       run: async (client, { pageId, name, place, note: why }) => {
         const database = await client.databases.create({ pageId, name });
         if (place === false || !database.marker) return { ...database, placed: false };
-        const page = await client.pages.get(pageId);
-        const body = page.body?.trimEnd();
-        await client.pages.update({
-          id: pageId,
-          body: body ? `${body}\n\n${database.marker}` : database.marker,
-          baseVersion: page.docVersion,
-          note: why ?? `Add the ${database.name} database`,
-        });
+        await appendMarker(client, pageId, database.marker, why ?? `Add the ${database.name} database`);
         return { ...database, placed: true };
       },
     }),
     get: op({
       effect: 'read',
-      summary: 'One database: its properties (names, types, select options with ids), saved view, row count and holding page. Read this before writing rows.',
+      summary: 'One database: its properties (names, types, select options with ids), named views (views[0] is the default), row count and holding page. Read this before writing rows.',
       params: z.object({ id: databaseId }),
       run: (client, { id }) => client.databases.get(id),
     }),
@@ -112,7 +139,7 @@ export const databases: Domain = {
     }),
     update: op({
       effect: 'write',
-      summary: 'Rename a database, or replace its saved view WHOLE (send the full view, not a patch).',
+      summary: 'Rename a database. (view still replaces the FIRST view whole for one release — prefer update_view.)',
       params: z.object({ id: databaseId, name: z.string().min(1).optional(), view: viewInput.optional() }),
       run: (client, params) => client.databases.update(params),
     }),
@@ -121,6 +148,27 @@ export const databases: Domain = {
       summary: 'Delete a database and every row with it (the rows are pages). Removing the block from the page only detaches; this is the delete.',
       params: z.object({ id: databaseId }),
       run: (client, { id }) => client.databases.delete(id),
+    }),
+
+    add_view: op({
+      effect: 'write',
+      summary:
+        'Add a named view, last: settings by property ID (or copyFrom another view). Returns the view and its marker. place: true appends a block showing it to the end of the holding page; otherwise put the marker in the page body yourself (pages update).',
+      params: z.object({
+        id: databaseId,
+        name: z.string().min(1).describe('e.g. "Sinks"'),
+        layout: z.enum(['table']).optional().describe('table (board and gallery arrive later)'),
+        copyFrom: viewId.optional().describe('Start from this view\'s settings'),
+        view: viewPatchInput.optional(),
+        place: z.boolean().optional().describe('Default false: true appends the view\'s block to the holding page body'),
+        note,
+      }),
+      run: async (client, { place, note: why, ...input }) => {
+        const result = await client.databases.views.add(input);
+        if (!place) return { ...result, placed: false };
+        await appendMarker(client, result.database.pageId, result.marker, why ?? `Show the ${result.view.name} view of ${result.database.name}`);
+        return { ...result, placed: true };
+      },
     }),
 
     add_property: op({
@@ -165,10 +213,11 @@ export const databases: Domain = {
     list_rows: op({
       effect: 'read',
       summary:
-        'Rows with their typed values (keyed by property ID; select values are option ids — map them with get), through the saved view or a view you pass. Paged: pass nextCursor back as cursor. columns = visible property ids in order.',
+        'Rows with their typed values (keyed by property ID; select values are option ids — map them with get), through a named view (viewId, else the first) or view settings you pass. Paged: pass nextCursor back as cursor. columns = visible property ids in order.',
       params: z.object({
         id: databaseId,
-        view: viewInput.optional(),
+        viewId: viewId.optional().describe('Read through this view; default (or a deleted view) is the first'),
+        view: viewInput.optional().describe('Settings to read through instead of any saved view'),
         limit: z.number().int().min(1).max(200).optional().describe('Default 50'),
         cursor: z.string().optional(),
       }),
