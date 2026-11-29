@@ -40,7 +40,7 @@ export const epics: Domain = {
     }),
     update: op({
       effect: 'write',
-      summary: 'Update an epic. Only the fields you pass change.',
+      summary: 'Update an epic, or hand it to another owner (ownerId). Only the fields you pass change.',
       params: z.object({
         id: id('Epic'),
         name: z.string().min(1).optional(),
@@ -49,6 +49,8 @@ export const epics: Domain = {
         priority: z.enum(EPIC_PRIORITIES).optional(),
         startDate: date('Start date').nullable().optional().describe('ISO 8601 date or datetime; null to clear'),
         targetDate: date('Target date').nullable().optional().describe('ISO 8601 date or datetime; null to clear'),
+        // Not nullable: the server refuses null (an epic always has an owner).
+        ownerId: z.string().optional().describe('User ID of the new owner; must be a workspace member'),
       }),
       run: (client, params) => client.epics.update(params),
     }),
