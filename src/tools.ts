@@ -133,6 +133,41 @@ const TOOLS: Tool[] = [
     }
   },
   {
+    name: 'create_project',
+    annotations: writes('Create project'),
+    description:
+      'Create a new project. Only name is required; status defaults to ACTIVE and priority to NONE. Pass workspaceId (from get_workspaces) to file it in a workspace, or omit it for a personal project. Returns the new project ID.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Project name' },
+        description: { type: 'string', description: 'Project description' },
+        workspaceId: { type: 'string', description: 'Workspace ID; omit for a personal project' },
+        status: {
+          type: 'string',
+          enum: ['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED'],
+          description: 'Lifecycle status (default ACTIVE)'
+        },
+        priority: {
+          type: 'string',
+          enum: ['HIGH', 'MEDIUM', 'LOW', 'NONE'],
+          description: 'Priority (default NONE)'
+        },
+        productId: { type: 'string', description: 'Product ID (same workspace)' },
+        driId: { type: 'string', description: 'User ID of the directly responsible individual' },
+        goalIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Objective IDs (integers, passed as strings) to link'
+        },
+        keyResultIds: { type: 'array', items: { type: 'string' }, description: 'Key result IDs to link' },
+        startDate: { type: 'string', description: 'ISO datetime' },
+        endDate: { type: 'string', description: 'ISO datetime' }
+      },
+      required: ['name']
+    }
+  },
+  {
     name: 'update_project',
     annotations: writes('Update project'),
     description:
@@ -623,6 +658,30 @@ export async function callTool(
             {
               type: 'text',
               text: JSON.stringify(project, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'create_project': {
+        const project = await client.projects.create({
+          name: args?.name as string,
+          description: args?.description as string | undefined,
+          workspaceId: args?.workspaceId as string | undefined,
+          status: args?.status as ProjectStatus | undefined,
+          priority: args?.priority as ProjectPriority | undefined,
+          productId: args?.productId as string | undefined,
+          driId: args?.driId as string | undefined,
+          goalIds: args?.goalIds as string[] | undefined,
+          keyResultIds: args?.keyResultIds as string[] | undefined,
+          startDate: parseDateArg(args?.startDate) ?? undefined,
+          endDate: parseDateArg(args?.endDate) ?? undefined,
+        });
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `Created project: ${project.name} (ID: ${project.id})`,
             },
           ],
         };

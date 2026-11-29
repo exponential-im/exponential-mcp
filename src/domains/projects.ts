@@ -29,6 +29,29 @@ export const projects: Domain = {
       }),
       run: (client, { id }) => client.projects.get(id),
     }),
+    create: op({
+      effect: 'write',
+      summary:
+        'Create a project. Only name is required; status defaults to ACTIVE, priority to NONE. Omit workspaceId for a personal project. Returns the new project with its id.',
+      params: z.object({
+        name: z.string().min(1),
+        description: z.string().optional(),
+        workspaceId: z.string().optional().describe('Workspace ID (see the `workspaces` tool); omit for a personal project'),
+        status: z.enum(['ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']).optional(),
+        priority: z.enum(['HIGH', 'MEDIUM', 'LOW', 'NONE']).optional(),
+        productId: z.string().optional().describe('Product ID — must be in the same workspace'),
+        driId: z.string().optional().describe('User ID of the directly responsible individual'),
+        teamId: z.string().optional(),
+        goalIds: z.array(z.string()).optional().describe('Objective links; integer goal ids as strings'),
+        keyResultIds: z.array(z.string()).optional(),
+        lifeDomainIds: z.array(z.number().int()).optional(),
+        reviewDate: date('Review date').optional(),
+        nextActionDate: date('Next action date').optional(),
+        startDate: date('Start date').optional(),
+        endDate: date('End date').optional(),
+      }),
+      run: (client, params) => client.projects.create(params),
+    }),
     update: op({
       effect: 'write',
       summary:
