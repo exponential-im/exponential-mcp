@@ -158,7 +158,10 @@ export const actions: Domain = {
         id: id('Action'),
         name: z.string().optional(),
         description: z.string().optional(),
-        projectId: id('Project').optional().describe('Project ID to move the action to'),
+        projectId: id('Project')
+          .nullable()
+          .optional()
+          .describe('Project ID to move the action to, or null to take it out of its project (it keeps its workspace)'),
         workspaceId: z.string().nullable().optional().describe('Workspace ID (null to clear)'),
         dueDate: clearableDate('Due date'),
         scheduledStart: clearableDate('Scheduled start (do-date)'),

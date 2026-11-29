@@ -274,7 +274,10 @@ const TOOLS: Tool[] = [
         id: { type: 'string', description: 'Action ID' },
         name: { type: 'string', description: 'New name' },
         description: { type: 'string', description: 'New description' },
-        projectId: { type: 'string', description: 'Move to this project ID' },
+        projectId: {
+          type: ['string', 'null'],
+          description: 'Move to this project ID, or null to take the action out of its project (it keeps its workspace)'
+        },
         status: {
           type: 'string',
           enum: ['ACTIVE', 'COMPLETED', 'CANCELLED'],
@@ -815,7 +818,7 @@ export async function callTool(
           id: args?.id as string,
           name: args?.name as string | undefined,
           description: args?.description as string | undefined,
-          projectId: args?.projectId as string | undefined,
+          projectId: args?.projectId as string | null | undefined,
           status: args?.status as 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | undefined,
           dueDate: parseDateArg(args?.dueDate),
           scheduledStart: parseDateArg(args?.scheduledStart),
