@@ -337,13 +337,22 @@ const TOOLS: Tool[] = [
   {
     name: 'create_action',
     annotations: writes('Create action'),
-    description: 'Create a new action/task. Supports natural language with dates and project names.',
+    description:
+      'Create a new action/task from natural language. Dates ("tomorrow", "next week") are parsed out of the text, and a project named explicitly ("for X project", "add to X", "on X project", "X project") is matched among the open projects of ONE workspace: workspaceId if you pass it, else your default workspace, else Personal. The action always lands in a workspace. Pass projectId to file it into a known project and skip matching.',
     inputSchema: {
       type: 'object',
       properties: {
         text: {
           type: 'string',
-          description: 'Action description (can include "tomorrow", "next week", project names, etc.)'
+          description: 'Action description (can include "tomorrow", "next week", "for X project", etc.)'
+        },
+        workspaceId: {
+          type: 'string',
+          description: 'Workspace to file into and to match project names in (default: the project\'s workspace, else your default workspace, else Personal)'
+        },
+        projectId: {
+          type: 'string',
+          description: 'Project to file into; skips project-name matching. Its workspace wins over workspaceId.'
         }
       },
       required: ['text']
@@ -780,8 +789,12 @@ export async function callTool(
         // parseNaturalLanguage is on, which it is by default.
         // It returns `{ success, message, title, url, action, parsing }`: the
         // created Action's name and id live under `.action`.
+        const workspaceId = typeof args?.workspaceId === 'string' && args.workspaceId ? args.workspaceId : undefined;
+        const projectId = typeof args?.projectId === 'string' && args.projectId ? args.projectId : undefined;
         const result = await trpcClient.action.quickCreate.mutate({
           name: args?.text as string,
+          ...(workspaceId ? { workspaceId } : {}),
+          ...(projectId ? { projectId } : {}),
         });
         const { action, url } = result;
         return {
@@ -790,6 +803,7 @@ export async function callTool(
               type: 'text',
               text:
                 `Created action: ${action.name} (ID: ${action.id})` +
+                (action.project ? `\nProject: ${action.project.name} (ID: ${action.project.id})` : '') +
                 (url ? `\n${url}` : ''),
             },
           ],
