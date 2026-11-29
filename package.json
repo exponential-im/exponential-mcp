@@ -1,6 +1,6 @@
 {
   "name": "exponential-mcp",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "mcpName": "io.github.exponential-im/exponential-mcp",
   "description": "MCP server for Exponential: give Claude, Cursor, Codex or any MCP client tools over your projects, actions, OKRs, meetings, tickets and CRM",
   "main": "dist/index.js",
