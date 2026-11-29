@@ -47,10 +47,14 @@ export async function applyLabelRules(
     wanted.set(key(rule.kind, match, rule.tagId), { ...rule, match });
   }
   const existing = await client.labels.listRules(params.workspaceId);
-  const existingKeys = new Set(existing.map((r) => key(r.kind, r.match, r.tag.id)));
+  // The server stores matches normalised; normalise again so an older or
+  // hand-entered row still compares equal.
+  const existingKey = (r: (typeof existing)[number]) =>
+    key(r.kind, normaliseLabelRuleMatch(r.kind, r.match) ?? r.match, r.tag.id);
+  const existingKeys = new Set(existing.map(existingKey));
   const toAdd = [...wanted.entries()].filter(([k]) => !existingKeys.has(k)).map(([, r]) => r);
-  const kept = existing.filter((r) => wanted.has(key(r.kind, r.match, r.tag.id)));
-  const extra = existing.filter((r) => !wanted.has(key(r.kind, r.match, r.tag.id)));
+  const kept = existing.filter((r) => wanted.has(existingKey(r)));
+  const extra = existing.filter((r) => !wanted.has(existingKey(r)));
 
   const added: unknown[] = [];
   const deleted: unknown[] = [];

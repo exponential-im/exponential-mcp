@@ -99,3 +99,11 @@ test('labels apply_rules prunes, and dryRun writes nothing', async () => {
   await apply(real, { prune: true });
   assert.ok(real.calls.some(([name, id]) => name === 'deleteRule' && id === 'r2'));
 });
+
+test('labels apply_rules keeps a stored rule whose match is not normalised', async () => {
+  const client = fakeClient([rule('r1', 'REPO', 'https://github.com/O/N', 't-api'), rule('r2', 'TYPE', 'bug', 't-bug')]);
+  const out = await apply(client, { prune: true });
+  assert.deepEqual(client.calls.map(([name]) => name), ['listRules']);
+  assert.equal(out.kept.length, 2);
+  assert.equal(out.deleted.length, 0);
+});
