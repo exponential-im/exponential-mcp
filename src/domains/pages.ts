@@ -85,6 +85,12 @@ export const pages: Domain = {
         includeInSearch: z.boolean().optional(),
         body: z.string().optional().describe('Markdown body; replaces the existing body entirely'),
         baseVersion: z.number().int().min(0).optional().describe('The docVersion you read before editing'),
+        force: z
+          .boolean()
+          .optional()
+          .describe(
+            "Write a whole-page body even while someone is editing the page in the app (an editor save in the last 10 minutes), which otherwise fails with CONFLICT reason 'editing'. Overrides only that editing guard, never baseVersion: a stale baseVersion still fails with CONFLICT. Use it when you are sure your write should land, e.g. the person asked you to make it."
+          ),
         note,
         source,
         asOf,
