@@ -124,6 +124,18 @@ export const pages: Domain = {
       }),
       run: (client, { id, revisionId, against }) => client.pages.diff(id, revisionId, { against }),
     }),
+    upload_image: op({
+      effect: 'write',
+      summary:
+        'Store an image for a page and get back { url }. Then embed it in the body with update as ![alt text](url) on its own line. PNG, JPEG, GIF or WebP (recognised by the bytes, so the name or claimed type doesn\'t matter), up to 20 MB, kept in its original format. Send the file as base64 (a data: URL prefix is fine).',
+      params: z.object({
+        id: id('Page'),
+        base64: z.string().min(1).describe('The image file, base64'),
+        mimeType: z.string().optional().describe('Informational; the bytes decide the type'),
+      }),
+      run: (client, { id: pageId, base64, mimeType }) =>
+        client.pages.uploadImage(pageId, { base64, ...(mimeType ? { mimeType } : {}) }),
+    }),
     restore: op({
       effect: 'write',
       summary:
