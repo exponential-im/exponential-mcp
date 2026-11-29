@@ -231,6 +231,17 @@ settings page: list, create, update, set_holders, delete, and import_many
 (upsert by title, with a dry run). Writes need your own API key, not an agent
 key, and owner/admin, except that a holder may edit their own Position's remit.
 
+`labels` also manages ticket label rules. A rule adds a label to each ticket
+whose repo, epic, type or product matches. Rules only add labels.
+
+- `list_rules`: any member.
+- `create_rule`, `delete_rule`: owners and admins only.
+- `apply_rules`: makes the rules match a list. It adds the missing rules and
+  keeps the rest, so you can run it again. It deletes rules only with `prune`.
+  `dryRun` writes nothing.
+
+Other accounts get "Only workspace owners and admins can change label rules."
+
 `databases` is the typed write path for tables inside pages (ADR-0078): a
 database is a block in a page body and each row is a page. **Values are typed
 per property** — a select takes an option name, a date an ISO string, a person
