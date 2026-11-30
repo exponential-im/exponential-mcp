@@ -246,8 +246,8 @@ export const databases: Domain = {
         'Rows with their typed values (keyed by property ID; select values are option ids — map them with get), through a named view (viewId, else the first) or view settings you pass. Paged: pass nextCursor back as cursor. columns = visible property ids in order.',
       params: z.object({
         id: databaseId,
-        viewId: viewId.optional().describe('Read through this view; default (or a deleted view) is the first'),
-        view: viewInput.optional().describe('Settings to read through instead of any saved view'),
+        viewId: viewId.optional().describe('Read through this view; default (or a deleted view) is the first. Ignored when view is passed.'),
+        view: viewInput.optional().describe('Settings to read through instead of any saved view. Wins over viewId when both are passed.'),
         limit: z.number().int().min(1).max(200).optional().describe('Default 50'),
         cursor: z.string().optional(),
       }),
