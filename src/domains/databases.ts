@@ -23,6 +23,21 @@ const PROPERTY_TYPES = [
   'createdBy',
 ] as const;
 
+const formulaText = z
+  .string()
+  .min(1)
+  .max(2000)
+  .describe(
+    'Formula text (required for type formula): same-row arithmetic over number or formula properties: numbers, prop("Name"), + - * / and parentheses — nothing else (no functions, no other rows or databases). ' +
+      'e.g. prop("Price") * prop("Qty"). Names resolve to property ids, so a later rename never breaks it. An unknown, non-number or circular reference is refused naming the property. Division by zero reads as empty.',
+  );
+
+const totalsInput = z
+  .record(z.enum(['count', 'sum', 'avg', 'min', 'max']))
+  .describe(
+    'Column totals by property ID: count (any column) or sum, avg, min, max (number or formula). Computed over every row the view matches, not just one page; list_rows returns them as totals. Replaces the view\'s totals; {} clears them.',
+  );
+
 const optionInput = z.object({
   id: z.string().optional().describe('Pass to rename or recolour an existing option; omit for a new one'),
   name: z.string().min(1),
@@ -92,7 +107,7 @@ const values = z
       'title/text/url → string; number → number (or numeric string); select → an option NAME or id (not free text — add the option first with update_property); ' +
       'multiSelect → list of option names/ids (or comma-separated string); date → ISO 8601 string; checkbox → boolean or "yes"/"no"; ' +
       'person → user ID or list of them. null clears a cell. The title property\'s value becomes the row page\'s title. ' +
-      'createdTime/lastEditedTime/createdBy are read-only; relation values are set in V3.',
+      'createdTime/lastEditedTime/createdBy and formula are read-only (a formula is computed from the row); relation values are set in V3.',
   );
 
 export const databases: Domain = {
@@ -174,7 +189,7 @@ export const databases: Domain = {
     update_view: op({
       effect: 'write',
       summary:
-        'Change ONE view: name, or any settings by property ID. Fields you leave out keep their value (this is a patch); sort: null clears the sort. Other views are untouched.',
+        'Change ONE view: name, or any settings by property ID, including column totals. Fields you leave out keep their value (this is a patch); sort: null clears the sort. Other views are untouched.',
       params: z.object({
         id: databaseId,
         viewId,
@@ -184,6 +199,7 @@ export const databases: Domain = {
           filters: z.array(filterInput).optional().describe('Replaces the view\'s filters'),
           hiddenPropertyIds: z.array(z.string()).optional(),
           propertyOrder: z.array(z.string()).optional(),
+          totals: totalsInput.optional(),
         }),
       }),
       run: (client, params) => client.databases.views.update(params),
@@ -203,13 +219,14 @@ export const databases: Domain = {
 
     add_property: op({
       effect: 'write',
-      summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}. title exists from creation; relation arrives with V3. Select options get stable ids.`,
+      summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}, formula (with formula text). title exists from creation; relation arrives with V3. Select options get stable ids. A formula computes a read-only number from the row; its value appears in list_rows and the page's table.`,
       params: z.object({
         id: databaseId,
         name: z.string().min(1),
-        type: z.enum(PROPERTY_TYPES),
+        type: z.enum([...PROPERTY_TYPES, 'formula']),
         description: z.string().optional(),
         options: z.array(optionInput).optional().describe('select/multiSelect only'),
+        formula: formulaText.optional(),
       }),
       run: (client, params) => client.databases.addProperty(params),
     }),
@@ -222,8 +239,9 @@ export const databases: Domain = {
         propertyId: z.string().describe('Property ID or its (unique) name'),
         name: z.string().min(1).optional(),
         description: z.string().nullable().optional().describe('null clears it'),
-        type: z.enum(PROPERTY_TYPES).optional().describe('Not for the title property'),
+        type: z.enum(PROPERTY_TYPES).optional().describe('Not for the title, relation or formula property'),
         options: z.array(optionInput).optional(),
+        formula: formulaText.optional(),
       }),
       run: (client, params) => client.databases.updateProperty(params),
     }),
