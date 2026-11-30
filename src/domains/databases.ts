@@ -147,7 +147,7 @@ export const databases: Domain = {
 
     add_property: op({
       effect: 'write',
-      summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}. title exists from creation. Select options get stable ids. A relation needs relation: { targetKind, targetDatabaseId? (ROW), many? }; write its cells as lists of target IDs from search_targets.`,
+      summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}. title exists from creation. Select options get stable ids. A relation needs relation: { targetKind, targetDatabaseId? (ROW), many? }; write its cells as lists of target IDs from search_targets. Returns { property, reverse } (reverse: the column a two-way relation added to the other database, or null); call get for the whole schema.`,
       params: z.object({
         id: databaseId,
         name: z.string().min(1),
@@ -161,7 +161,7 @@ export const databases: Domain = {
     update_property: op({
       effect: 'write',
       summary:
-        'Rename, retype, describe or re-option a property. Ids stay, no row is rewritten. options replaces the whole list: include existing options with their id to keep them, leave one out to remove it.',
+        'Rename, retype, describe or re-option a property. Ids stay, no row is rewritten. options replaces the whole list: include existing options with their id to keep them, leave one out to remove it. Returns { property }: only the changed property.',
       params: z.object({
         id: databaseId,
         propertyId: z.string().describe('Property ID or its (unique) name'),
@@ -190,7 +190,7 @@ export const databases: Domain = {
     }),
     remove_property: op({
       effect: 'delete',
-      summary: 'Remove a property from the schema and view (never the title). Row values under it stay until each row is next written.',
+      summary: 'Remove a property from the schema and view (never the title). Row values under it stay until each row is next written. Returns { property, reverse }: the removed property, and for a two-way relation the reverse column removed with it.',
       params: z.object({ id: databaseId, propertyId: z.string().describe('Property ID or name') }),
       run: (client, { id, propertyId }) => client.databases.removeProperty(id, propertyId),
     }),
