@@ -3,7 +3,7 @@
 Changes to `exponential-mcp` that agents and their operators need to act on.
 Releases before this file existed are described in their pull requests.
 
-## Unreleased
+## 0.23.0 — 2026-11-30
 
 ### Added
 
