@@ -71,7 +71,7 @@ test('databases list_rows passes viewId through', async () => {
 test('databases describe lists add_view with its marker and viewId on list_rows', async () => {
   const res = await callTool(fakeClient(), 'databases', { operation: 'describe' });
   const text = res.content[0].text;
-  for (const needle of ['add_view', 'marker', 'viewId', 'copyFrom']) {
+  for (const needle of ['add_view', 'marker', 'viewId', 'copyFrom', 'Wins over viewId']) {
     assert.ok(text.includes(needle), `${needle} missing from describe`);
   }
 });
