@@ -228,7 +228,14 @@ export const databases: Domain = {
         options: z.array(optionInput).optional().describe('select/multiSelect only'),
         formula: formulaText.optional(),
       }),
-      run: (client, params) => client.databases.addProperty(params),
+      run: (client, { type, formula, ...rest }) => {
+        if (type === 'formula') {
+          if (!formula) throw new Error('A formula property needs formula, e.g. prop("Price") * prop("Qty")');
+          return client.databases.addProperty({ ...rest, type, formula });
+        }
+        if (formula) throw new Error('formula applies to type formula only');
+        return client.databases.addProperty({ ...rest, type });
+      },
     }),
     update_property: op({
       effect: 'write',
