@@ -6,7 +6,7 @@ const clearableDate = (what: string) => date(what).nullable().optional().describ
 export const projects: Domain = {
   name: 'projects',
   description:
-    'Projects: containers of actions, optionally linked to a product, objectives (goals) and key results. Their actions are in the `actions` tool; workspaces in `workspaces`.',
+    'Projects: containers of actions, optionally linked to a product, objectives (goals) and key results, with posted project updates (status and health). Their actions are in the `actions` tool; workspaces in `workspaces`.',
   operations: {
     list: op({
       effect: 'read',
@@ -78,6 +78,33 @@ export const projects: Domain = {
         endDate: clearableDate('End date'),
       }),
       run: (client, params) => client.projects.update(params),
+    }),
+    list_updates: op({
+      effect: 'read',
+      summary:
+        "List a project's updates, newest first. A project update is the short posted status (where the project stands, with a health value) shown at the top of the Status card on the project's Overview tab.",
+      params: z.object({
+        projectId: id('Project'),
+        limit: z.number().int().min(1).max(50).optional().describe('How many to return (default 10)'),
+      }),
+      run: (client, { projectId, limit }) => client.projectUpdates.list(projectId, { limit }),
+    }),
+    add_update: op({
+      effect: 'write',
+      summary:
+        'Post a project update: one or two sentences on where the project stands and what it waits on, with a health value. It replaces the previous update as the one the Overview tab shows. Needs edit access to the project. Post what a person or the work itself told you; do not invent a status.',
+      params: z.object({
+        projectId: id('Project'),
+        content: z.string().trim().min(1).max(10000).describe('The update, in Markdown'),
+        health: z.enum(['on-track', 'at-risk', 'off-track']),
+      }),
+      run: (client, params) => client.projectUpdates.add(params),
+    }),
+    delete_update: op({
+      effect: 'delete',
+      summary: 'Delete one of your own project updates. No undo.',
+      params: z.object({ updateId: id('Project update') }),
+      run: (client, { updateId }) => client.projectUpdates.delete(updateId),
     }),
     delete: op({
       effect: 'delete',
