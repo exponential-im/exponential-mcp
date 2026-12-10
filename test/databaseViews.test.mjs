@@ -10,6 +10,8 @@ function fakeClient() {
     calls,
     databases: {
       listRows: rec('listRows', { rows: [], nextCursor: null, columns: [] }),
+      addProperty: rec('addProperty', { property: { id: 'pt', name: 'Total', type: 'formula' } }),
+      updateProperty: rec('updateProperty', { property: { id: 'pt', name: 'Total', type: 'formula' } }),
       views: {
         add: rec('views.add', {
           view: { id: 'v2', name: 'Sinks', layout: 'table' },
@@ -103,4 +105,49 @@ test('databases reorder_views refuses an empty list', async () => {
   const res = await callTool(client, 'databases', { operation: 'reorder_views', params: { id: 'db1', viewIds: [] } });
   assert.equal(res.isError, true);
   assert.deepEqual(client.calls, []);
+});
+
+test('databases add_property creates a formula with its text; update_property changes it', async () => {
+  const client = fakeClient();
+  let res = await callTool(client, 'databases', {
+    operation: 'add_property',
+    params: { id: 'db1', name: 'Total', type: 'formula', formula: 'prop("Price") * prop("Qty")' },
+  });
+  assert.equal(res.isError, undefined, res.content?.[0]?.text);
+  res = await callTool(client, 'databases', {
+    operation: 'update_property',
+    params: { id: 'db1', propertyId: 'Total', formula: 'prop("Price") * 2' },
+  });
+  assert.equal(res.isError, undefined, res.content?.[0]?.text);
+  assert.deepEqual(client.calls, [
+    ['addProperty', { id: 'db1', name: 'Total', type: 'formula', formula: 'prop("Price") * prop("Qty")' }],
+    ['updateProperty', { id: 'db1', propertyId: 'Total', formula: 'prop("Price") * 2' }],
+  ]);
+});
+
+test('databases update_property cannot retype a property to formula', async () => {
+  const client = fakeClient();
+  const res = await callTool(client, 'databases', { operation: 'update_property', params: { id: 'db1', propertyId: 'Price', type: 'formula' } });
+  assert.equal(res.isError, true);
+  assert.deepEqual(client.calls, []);
+});
+
+test('databases update_view sets column totals; an unknown function is refused', async () => {
+  const client = fakeClient();
+  let res = await callTool(client, 'databases', {
+    operation: 'update_view',
+    params: { id: 'db1', viewId: 'v1', patch: { totals: { pt: 'sum', pname: 'count' } } },
+  });
+  assert.equal(res.isError, undefined, res.content?.[0]?.text);
+  assert.deepEqual(client.calls, [['views.update', { id: 'db1', viewId: 'v1', patch: { totals: { pt: 'sum', pname: 'count' } } }]]);
+  res = await callTool(client, 'databases', { operation: 'update_view', params: { id: 'db1', viewId: 'v1', patch: { totals: { pt: 'median' } } } });
+  assert.equal(res.isError, true);
+});
+
+test('databases describe explains the formula grammar and totals', async () => {
+  const res = await callTool(fakeClient(), 'databases', { operation: 'describe' });
+  const text = res.content[0].text;
+  for (const needle of ['prop(\\"Name\\")', 'Division by zero', 'Column totals by property ID']) {
+    assert.ok(text.includes(needle), `${needle} missing from describe`);
+  }
 });
