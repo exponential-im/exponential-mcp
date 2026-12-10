@@ -18,10 +18,32 @@ const PROPERTY_TYPES = [
   'checkbox',
   'url',
   'person',
+  'relation',
   'createdTime',
   'lastEditedTime',
   'createdBy',
 ] as const;
+
+/** What update_property may change a type to: never relation (a relation is created with its target and keeps it). */
+const CHANGEABLE_TYPES = PROPERTY_TYPES.filter((t) => t !== 'relation') as unknown as readonly [
+  Exclude<(typeof PROPERTY_TYPES)[number], 'relation'>,
+  ...Exclude<(typeof PROPERTY_TYPES)[number], 'relation'>[],
+];
+
+const RELATION_TARGET_KINDS = ['ROW', 'TICKET', 'PROJECT', 'FEATURE', 'GOAL', 'KEY_RESULT', 'PAGE'] as const;
+
+const relationInput = z
+  .object({
+    targetKind: z
+      .enum(RELATION_TARGET_KINDS)
+      .describe('ROW relates rows of a database (name it in targetDatabaseId); the others point at native Tickets, Projects, Features, Goals, Key results or Pages'),
+    targetDatabaseId: z
+      .string()
+      .optional()
+      .describe('ROW only: the related database (same workspace). A relation to another database is two-way: its reverse column is added there'),
+    many: z.boolean().optional().describe('Whether a cell holds several targets (default true)'),
+  })
+  .describe('relation only: what the property points at');
 
 const optionInput = z.object({
   id: z.string().optional().describe('Pass to rename or recolour an existing option; omit for a new one'),
@@ -91,8 +113,8 @@ const values = z
     'Cell values keyed by property NAME or ID. Each value is typed by its property and a wrong one is refused naming the property: ' +
       'title/text/url → string; number → number (or numeric string); select → an option NAME or id (not free text — add the option first with update_property); ' +
       'multiSelect → list of option names/ids (or comma-separated string); date → ISO 8601 string; checkbox → boolean or "yes"/"no"; ' +
-      'person → user ID or list of them. null clears a cell. The title property\'s value becomes the row page\'s title. ' +
-      'createdTime/lastEditedTime/createdBy are read-only; relation values are set in V3.',
+      'person → user ID or list of them; relation → list of target IDs (find them with search_targets), replacing the cell. null clears a cell. The title property\'s value becomes the row page\'s title. ' +
+      'createdTime/lastEditedTime/createdBy are read-only.',
   );
 
 export const databases: Domain = {
@@ -203,33 +225,50 @@ export const databases: Domain = {
 
     add_property: op({
       effect: 'write',
-      summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}. title exists from creation; relation arrives with V3. Select options get stable ids.`,
+      summary: `Add a property (column). Types: ${PROPERTY_TYPES.join(', ')}. title exists from creation. Select options get stable ids. A relation needs relation: { targetKind, targetDatabaseId? (ROW), many? }; write its cells as lists of target IDs from search_targets. Returns { property, reverse } (reverse: the column a two-way relation added to the other database, or null); call get for the whole schema.`,
       params: z.object({
         id: databaseId,
         name: z.string().min(1),
         type: z.enum(PROPERTY_TYPES),
         description: z.string().optional(),
         options: z.array(optionInput).optional().describe('select/multiSelect only'),
+        relation: relationInput.optional(),
       }),
       run: (client, params) => client.databases.addProperty(params),
     }),
     update_property: op({
       effect: 'write',
       summary:
-        'Rename, retype, describe or re-option a property. Ids stay, no row is rewritten. options replaces the whole list: include existing options with their id to keep them, leave one out to remove it.',
+        'Rename, retype, describe or re-option a property. Ids stay, no row is rewritten. options replaces the whole list: include existing options with their id to keep them, leave one out to remove it. Returns { property }: only the changed property.',
       params: z.object({
         id: databaseId,
         propertyId: z.string().describe('Property ID or its (unique) name'),
         name: z.string().min(1).optional(),
         description: z.string().nullable().optional().describe('null clears it'),
-        type: z.enum(PROPERTY_TYPES).optional().describe('Not for the title property'),
+        type: z.enum(CHANGEABLE_TYPES).optional().describe('Not for the title property, and never to or from relation'),
         options: z.array(optionInput).optional(),
       }),
       run: (client, params) => client.databases.updateProperty(params),
     }),
+    search_targets: op({
+      effect: 'read',
+      summary:
+        'What a relation cell may hold: rows of the related database, or Tickets/Projects/Features/Goals/Key results/Pages of the workspace, matching query by title. Returns { kind, id, title, href? }; write the ids into the cell as a list.',
+      params: z.object({
+        id: databaseId,
+        propertyId: z.string().describe('The relation property, by ID or name'),
+        query: z.string().max(200).optional().describe('Title search; empty lists the first ones'),
+        limit: z.number().int().min(1).max(50).optional().describe('Default 20, max 50'),
+      }),
+      run: (client, { id, propertyId, query, limit }) =>
+        client.databases.searchTargets(id, propertyId, {
+          ...(query !== undefined ? { query } : {}),
+          ...(limit !== undefined ? { limit } : {}),
+        }),
+    }),
     remove_property: op({
       effect: 'delete',
-      summary: 'Remove a property from the schema and view (never the title). Row values under it stay until each row is next written.',
+      summary: 'Remove a property from the schema and view (never the title). Row values under it stay until each row is next written. Returns { property, reverse }: the removed property, and for a two-way relation the reverse column removed with it.',
       params: z.object({ id: databaseId, propertyId: z.string().describe('Property ID or name') }),
       run: (client, { id, propertyId }) => client.databases.removeProperty(id, propertyId),
     }),

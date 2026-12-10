@@ -15,7 +15,7 @@ const asOf = date('Provenance: the date the facts were true').nullable().optiona
 export const pages: Domain = {
   name: 'pages',
   description:
-    'Knowledge pages: workspace-scoped Markdown documents (strategy, PRDs, research, specs), optionally filed under a project. Reads are Markdown-only (the editor doc is never sent); use `outline` then `get` with `section` on long pages. Every write is recorded in the page history — pass a `note` saying why, and `baseVersion` so you never overwrite a newer edit. Link one to a feature with `features` link_page; page comments are in the `comments` tool.',
+    'Knowledge pages: workspace-scoped Markdown documents (strategy, PRDs, research, specs), optionally filed under a project. Reads are Markdown-only (the editor doc is never sent); use `outline` then `get` with `section` on long pages. Every write is recorded in the page history — pass a `note` saying why, and `baseVersion` so you never overwrite a newer edit. Link one to a feature with `features` link_page; page comments are in the `comments` tool. Every page object carries `url`, its full web link: give that to a person rather than building one.',
   operations: {
     list: op({
       effect: 'read',
@@ -123,6 +123,26 @@ export const pages: Domain = {
         against: z.string().optional().describe('"previous" (default), "current", or a revision ID'),
       }),
       run: (client, { id, revisionId, against }) => client.pages.diff(id, revisionId, { against }),
+    }),
+    upload_image: op({
+      effect: 'write',
+      summary:
+        'Store an image for a page and get back { url }. Then embed it in the body with update as ![alt text](url) on its own line. Send the file as base64 (a data: URL prefix is fine) OR a public http(s) url for the app to fetch — use url for anything over a few MB. PNG, JPEG, GIF or WebP (recognised by the bytes, so the name or claimed type doesn\'t matter), up to 20 MB, kept in its original format. To keep a web image as a link instead, just write ![alt](https://…) in the body: it renders.',
+      params: z.object({
+        id: id('Page'),
+        base64: z.string().min(1).optional().describe('The image file, base64 (send this or url)'),
+        mimeType: z.string().optional().describe('Informational; the bytes decide the type'),
+        url: z.string().url().optional().describe('A public http(s) link to fetch the image from (send this or base64; no private or loopback addresses)'),
+      }),
+      run: (client, { id: pageId, base64, mimeType, url }) => {
+        if ((base64 === undefined) === (url === undefined)) {
+          throw new Error('Send exactly one of base64 or url');
+        }
+        return client.pages.uploadImage(
+          pageId,
+          url !== undefined ? { url } : { base64: base64!, ...(mimeType ? { mimeType } : {}) },
+        );
+      },
     }),
     restore: op({
       effect: 'write',

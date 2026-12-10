@@ -10,15 +10,22 @@ export const projects: Domain = {
   operations: {
     list: op({
       effect: 'read',
-      summary: 'List projects you can see. Carries no OKR links — use get for those.',
+      summary:
+        'List projects you can see. Carries no OKR links — use get for those. Pass query to search by name (case-insensitive), and limit/cursor to page: with any of query, limit or cursor the result is { items, nextCursor } (newest first, limit default 50, max 100; pass nextCursor back as cursor, null on the last page). Without them it is the full array, as before.',
       params: z.object({
         workspaceId: z
           .string()
           .optional()
           .describe('Workspace ID (see the `workspaces` tool); omit for all workspaces'),
-        includeActions: z.boolean().optional(),
+        includeActions: z.boolean().optional().describe('Include each project\'s actions (full array only, not with paging)'),
+        query: z.string().min(1).max(200).optional().describe('Case-insensitive name search'),
+        limit: z.number().int().min(1).max(100).optional().describe('Page size (default 50, max 100)'),
+        cursor: z.string().optional().describe('nextCursor from the previous page'),
       }),
-      run: (client, params) => client.projects.list(params),
+      run: (client, { workspaceId, includeActions, query, limit, cursor }) =>
+        query !== undefined || limit !== undefined || cursor !== undefined
+          ? client.projects.page({ workspaceId, query, limit, cursor })
+          : client.projects.list({ workspaceId, includeActions }),
     }),
     get: op({
       effect: 'read',
