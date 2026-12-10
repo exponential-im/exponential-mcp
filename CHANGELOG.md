@@ -3,6 +3,18 @@
 Changes to `exponential-mcp` that agents and their operators need to act on.
 Releases before this file existed are described in their pull requests.
 
+## 0.24.0 — 2026-12-10
+
+### Added
+
+- **Project updates**. The `projects` tool gains `list_updates`, `add_update`
+  and `delete_update`. A project update is the short posted status (where the
+  project stands, with a health of `on-track`, `at-risk` or `off-track`) at
+  the top of the Status card on a project's Overview tab. Posting needs edit
+  access to the project; only the author deletes an update. Needs
+  `exponential-sdk` 1.49.0 and an app release that has the `projectUpdate`
+  router.
+
 ## 0.23.0 — 2026-11-30
 
 ### Added

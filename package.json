@@ -1,6 +1,6 @@
 {
   "name": "exponential-mcp",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "mcpName": "io.github.exponential-im/exponential-mcp",
   "description": "MCP server for Exponential: give Claude, Cursor, Codex or any MCP client tools over your projects, actions, OKRs, meetings, tickets and CRM",
   "main": "dist/index.js",
@@ -56,7 +56,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "commander": "^12.0.0",
-    "exponential-sdk": "^1.46.0",
+    "exponential-sdk": "^1.49.0",
     "zod": "^3.22.0",
     "zod-to-json-schema": "^3.25.2"
   },
