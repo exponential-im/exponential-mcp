@@ -227,8 +227,10 @@ Invalid params come back as an error that includes the expected schema.
   "params": { "contactId": "…", "type": "EMAIL", "direction": "OUTBOUND", "subject": "Intro" } }
 ```
 
-`comments` covers comments on actions, features, pages, goals and tickets — pass
-`target` to choose which. On a page, `add` with `quotedText` anchors the comment
+`comments` covers comments on actions, features, pages, goals, tickets and
+decisions — pass `target` to choose which. A decision has one flat thread; its
+`list` and `add` take the decision's ID or label (`D-0042`) as `targetId`, plus
+`workspaceId`. On a page, `add` with `quotedText` anchors the comment
 to that span of the body (the server mints the thread and highlights the span);
 copy the text as it reads on the page, and add `quotePrefix`/`quoteSuffix` when
 it appears more than once. A quote that doesn't resolve is refused, not posted

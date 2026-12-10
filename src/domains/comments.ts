@@ -2,13 +2,19 @@ import { z } from 'zod';
 import type { ExponentialClient } from 'exponential-sdk';
 import { type Domain, op } from './framework.js';
 
-const TARGETS = ['action', 'feature', 'page', 'goal', 'ticket'] as const;
+const TARGETS = ['action', 'feature', 'page', 'goal', 'ticket', 'decision'] as const;
 type Target = (typeof TARGETS)[number];
 
 const target = z.enum(TARGETS).describe('Kind of entity the comment is on');
 const targetId = z
   .union([z.string(), z.number()])
-  .describe('ID of the entity being commented on: the action/feature/page/ticket ID, or the goal’s integer ID');
+  .describe(
+    'ID of the entity being commented on: the action/feature/page/ticket ID, the goal’s integer ID, or a decision’s ID or label (D-0042)',
+  );
+const workspaceId = z
+  .string()
+  .optional()
+  .describe('Decision only, and required there: ID of the workspace the decision is in (see the `workspaces` tool)');
 const commentId = z.string().describe('Comment ID');
 const body = z
   .string()
@@ -40,6 +46,12 @@ function assertOnly(t: Target, allowed: Target | Target[], fields: Record<string
   }
 }
 
+/** A decision is looked up inside a workspace, so its list and add need one. */
+function decisionWorkspaceOf(operation: string, value: string | undefined): string {
+  if (!value) throw new Error(`comments.${operation} on target "decision" needs workspaceId.`);
+  return value;
+}
+
 async function listTicketComments(client: ExponentialClient, ticketId: string): Promise<unknown> {
   // There is no standalone ticket-comment list endpoint; the detail read carries them.
   const ticket = await client.tickets.get(ticketId);
@@ -49,14 +61,15 @@ async function listTicketComments(client: ExponentialClient, ticketId: string): 
 export const comments: Domain = {
   name: 'comments',
   description:
-    'Comments on actions, features (PRDs), knowledge pages, goals (objectives) and tickets — pick the entity with `target`. Anchored threads (a comment on a span of the body), threaded replies and resolve/unresolve exist on features and pages. Editing and deleting are author-only.',
+    'Comments on actions, features (PRDs), knowledge pages, goals (objectives), tickets and decisions — pick the entity with `target`. Anchored threads (a comment on a span of the body), threaded replies and resolve/unresolve exist on features and pages. A decision has one flat thread, and its list and add also need workspaceId. Editing and deleting are author-only.',
   operations: {
     list: op({
       effect: 'read',
       summary:
-        'List comments on an entity. All targets. For tickets this reads the ticket detail (newest first) — there is no separate list endpoint.',
-      params: z.object({ target, targetId }),
-      run: (client, { target: t, targetId: tid }) => {
+        'List comments on an entity. All targets. For tickets this reads the ticket detail (newest first) — there is no separate list endpoint. A decision needs workspaceId and lists oldest first.',
+      params: z.object({ target, targetId, workspaceId }),
+      run: (client, { target: t, targetId: tid, workspaceId }) => {
+        assertOnly(t, 'decision', { workspaceId });
         switch (t) {
           case 'action':
             return client.actionComments.list(String(tid));
@@ -68,17 +81,23 @@ export const comments: Domain = {
             return client.goalComments.list(goalIdOf(tid));
           case 'ticket':
             return listTicketComments(client, String(tid));
+          case 'decision':
+            return client.decisionComments.list({
+              workspaceId: decisionWorkspaceOf('list', workspaceId),
+              decisionId: String(tid),
+            });
         }
       },
     }),
     add: op({
       effect: 'write',
       summary:
-        'Add a top-level comment. All targets. On a page, pass quotedText to anchor the comment to that span of the body: the server mints the threadId, highlights the span, and refuses the comment if the text matches no span or several (add quotePrefix/quoteSuffix to pick one). scopeId/threadId are feature-only, parentUpdateId is goal-only.',
+        'Add a top-level comment. All targets. On a page, pass quotedText to anchor the comment to that span of the body: the server mints the threadId, highlights the span, and refuses the comment if the text matches no span or several (add quotePrefix/quoteSuffix to pick one). scopeId/threadId are feature-only, parentUpdateId is goal-only. A decision needs workspaceId.',
       params: z.object({
         target,
         targetId,
         body,
+        workspaceId,
         scopeId: z.string().optional().describe('Feature only: post to this scope’s activity feed instead of the feature’s'),
         threadId: z.string().optional().describe('Feature only: anchor to a span of the PRD body; omit for a doc-level comment'),
         quotedText: z
@@ -101,8 +120,9 @@ export const comments: Domain = {
       }),
       run: (
         client,
-        { target: t, targetId: tid, body, scopeId, threadId, quotedText, quotePrefix, quoteSuffix, parentUpdateId },
+        { target: t, targetId: tid, body, workspaceId, scopeId, threadId, quotedText, quotePrefix, quoteSuffix, parentUpdateId },
       ) => {
+        assertOnly(t, 'decision', { workspaceId });
         assertOnly(t, 'feature', { scopeId, threadId });
         assertOnly(t, ['feature', 'page'], { quotedText });
         assertOnly(t, 'page', { quotePrefix, quoteSuffix });
@@ -128,6 +148,12 @@ export const comments: Domain = {
             return client.goalComments.add({ goalId: goalIdOf(tid), content: body, parentUpdateId });
           case 'ticket':
             return client.tickets.addComment({ ticketId: String(tid), content: body });
+          case 'decision':
+            return client.decisionComments.create({
+              workspaceId: decisionWorkspaceOf('add', workspaceId),
+              decisionId: String(tid),
+              body,
+            });
         }
       },
     }),
@@ -147,6 +173,8 @@ export const comments: Domain = {
             return client.goalComments.update({ commentId, content: body });
           case 'ticket':
             return client.tickets.updateComment({ id: commentId, content: body });
+          case 'decision':
+            return client.decisionComments.update({ commentId, body });
         }
       },
     }),
@@ -166,6 +194,8 @@ export const comments: Domain = {
             return client.goalComments.delete(commentId);
           case 'ticket':
             return client.tickets.deleteComment(commentId);
+          case 'decision':
+            return client.decisionComments.delete(commentId);
         }
       },
     }),

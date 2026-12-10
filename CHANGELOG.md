@@ -3,6 +3,17 @@
 Changes to `exponential-mcp` that agents and their operators need to act on.
 Releases before this file existed are described in their pull requests.
 
+## 0.25.0 — 2026-12-10
+
+### Added
+
+- **Decision comments.** The `comments` tool takes `target: "decision"` for
+  `list`, `add`, `update` and `delete`. `list` and `add` need `workspaceId`,
+  and `targetId` is the decision's ID or its label (`D-0042`). A decision has
+  one flat thread, so `reply`, `resolve` and `unresolve` refuse it. Needs
+  `exponential-sdk` 1.48.0 or later and an app release with the `decisionComment`
+  router.
+
 ## 0.24.0 — 2026-12-10
 
 ### Added
